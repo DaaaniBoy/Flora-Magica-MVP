@@ -7,6 +7,11 @@ helps (or hinders) its neighbours. This version implements the full **GDD v3.0**
 
 ## How to play
 
+The game opens on a title screen: press any key, then pick **Continue** (shows your
+kingdom, gold, scrolls and play time), **New Game** (asks before erasing a save) or
+**Options** (volumes). Arrows + Enter/Z, Esc/X to go back, or use the mouse.
+Settings > *Save & title screen* returns there.
+
 1. Pick a seed in the **Seed Shop** (left) and click an empty vase.
 2. Flowers grow on their own; **click** a growing flower to water it and cut its timer.
 3. Click a ready flower to **harvest** its essences and turn them into gold.
@@ -37,6 +42,7 @@ helps (or hinders) its neighbours. This version implements the full **GDD v3.0**
 - **Kingdom Orders**: NPCs ask for essences and pay a bonus.
 - **Encyclopedia** with silhouettes for undiscovered flowers.
 - **AFK gains** (capped at 24h), autosave every 20 s and on exit.
+- Its own pixel font (regular + bold, with Portuguese accents), built by `tools/gen_font.py`.
 - Pixel art and a lo-fi music + shop ambience soundtrack, with volume controls in Settings.
 
 All balance numbers live in [`scripts/data.gd`](scripts/data.gd) so they can be tuned
@@ -46,7 +52,8 @@ in one place.
 
 | Path | What it is |
 | --- | --- |
-| `scenes/main.tscn` | Entry scene (a single Control running `game.gd`) |
+| `scenes/title.tscn` | Entry scene: title screen (`scripts/title.gd`) |
+| `scenes/main.tscn` | The game (a single Control running `game.gd`) |
 | `scripts/data.gd` | Static data and constants (`FM`) |
 | `scripts/state.gd` | Pure game logic (`GameState`), no UI |
 | `scripts/game.gd` | Controller: layout, input, effects, modals |
@@ -55,7 +62,7 @@ in one place.
 | `scripts/ui_kit.gd` | Theme and UI helpers |
 | `scripts/save_manager.gd`, `scripts/audio.gd` | Autoloads (save, sound) |
 | `assets/` | Generated sprites and audio |
-| `tools/gen_art.py`, `tools/gen_audio.py` | Scripts that regenerate the assets (Python + Pillow/numpy) |
+| `tools/gen_art.py`, `tools/gen_audio.py`, `tools/gen_font.py` | Scripts that regenerate the assets (Python + Pillow/numpy/fontTools) |
 | `tests/` | Headless tests |
 
 ## Running the tests
@@ -63,10 +70,11 @@ in one place.
 ```
 godot --headless --path . -s tests/test_state.gd
 godot --headless --path . -s tests/test_game_flow.gd -- --fresh
+godot --headless --path . -s tests/test_title.gd
 ```
 
 Command-line options for the game: `--fresh` starts a new game without loading or
-saving; `--demo` opens a late-game garden for showcasing.
+saving; `--demo` opens a late-game garden for showcasing (both skip the title screen).
 In debug builds, **M** gives +1,000 gold and **P** gives +1,000,000 gold.
 
 ## Building

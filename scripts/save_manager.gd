@@ -4,6 +4,9 @@ extends Node
 const SAVE_PATH := "user://flora_magica_save.json"
 const OLD_SAVE_PATH := "user://savegame.bin"
 
+## Volumes chosen on the title screen, applied by the game when it starts.
+var pending_settings := {}
+
 
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)

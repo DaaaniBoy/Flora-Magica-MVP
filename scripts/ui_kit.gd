@@ -15,6 +15,31 @@ const PURPLE := Color("#7a5cc7")
 const BLUE := Color("#3d7bd9")
 
 static var _tex_cache := {}
+static var _fonts := {}
+
+
+## The game's own pixel font (tools/gen_font.py). Falls back to Godot's font if missing.
+static func font(bold := false) -> Font:
+	var key := "bold" if bold else "regular"
+	if not _fonts.has(key):
+		var path := "res://assets/fonts/flora_pixel_bold.ttf" if bold else "res://assets/fonts/flora_pixel.ttf"
+		var f: Font = load(path) if ResourceLoader.exists(path) else null
+		if f is FontFile:
+			var ff := f as FontFile
+			ff.hinting = TextServer.HINTING_NONE
+			ff.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+			ff.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		_fonts[key] = f if f != null else ThemeDB.fallback_font
+	return _fonts[key]
+
+
+static func italic() -> Font:
+	if not _fonts.has("italic"):
+		var v := FontVariation.new()
+		v.base_font = font()
+		v.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.2, 1), Vector2.ZERO)
+		_fonts["italic"] = v
+	return _fonts["italic"]
 
 
 static func tex(path: String) -> Texture2D:
@@ -42,11 +67,13 @@ static func box(bg: Color, border: Color = WOOD, bw: int = 3, radius: int = 12, 
 
 static func make_theme() -> Theme:
 	var t := Theme.new()
+	t.default_font = font()
 	t.default_font_size = 16
-	var bold := FontVariation.new()
-	bold.base_font = ThemeDB.fallback_font
-	bold.variation_embolden = 0.6
-	t.set_font("font", "Button", bold)
+	t.set_font("font", "Button", font(true))
+	t.set_font("bold_font", "RichTextLabel", font(true))
+	t.set_font("italics_font", "RichTextLabel", italic())
+	t.set_font("bold_italics_font", "RichTextLabel", font(true))
+	t.set_font("font", "TabContainer", font(true))
 
 	t.set_color("font_color", "Label", INK)
 	t.set_color("default_color", "RichTextLabel", INK)
@@ -113,10 +140,7 @@ static func label(text: String, size := 16, color := INK, align := HORIZONTAL_AL
 
 static func title(text: String, size := 22, color := WOOD_D) -> Label:
 	var l := label(text, size, color, HORIZONTAL_ALIGNMENT_CENTER)
-	var bold := FontVariation.new()
-	bold.base_font = ThemeDB.fallback_font
-	bold.variation_embolden = 0.9
-	l.add_theme_font_override("font", bold)
+	l.add_theme_font_override("font", font(true))
 	return l
 
 

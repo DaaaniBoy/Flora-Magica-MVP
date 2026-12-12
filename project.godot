@@ -13,7 +13,7 @@ config_version=5
 config/name="Flora Mágica"
 config/description="A cozy incremental garden of magical elemental flowers."
 config/version="1.0.0"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 

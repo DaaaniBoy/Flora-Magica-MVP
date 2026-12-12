@@ -105,6 +105,10 @@ func _ready() -> void:
 	add_child(toast_box)
 
 	displayed_gold = state.gold
+	for k in SaveManager.pending_settings:
+		if state.settings.has(k):
+			state.settings[k] = float(SaveManager.pending_settings[k])
+	SaveManager.pending_settings = {}
 	Sfx.set_volumes(state.settings["music"], state.settings["sfx"], state.settings["ambience"])
 	Sfx.start_background()
 	_update_hud()
@@ -532,7 +536,7 @@ func _update_hud() -> void:
 		var key: String = FM.FLOWERS[f]["key"]
 		if state.has("seed_" + key) and not state.discovered[f]:
 			var parts: Array = FM.FLOWERS[f]["parts"]
-			var r := UIKit.rich("[color=%s]%s[/color]: keep %s next to %s  [b]%s[/b] / 30m" % [
+			var r := UIKit.rich("[color=%s]%s[/color]: %s + %s  [b]%s[/b]/30m" % [
 				FM.hexs(FM.FLOWERS[f]["color"].darkened(0.2)), FM.fname(f), FM.fname(parts[0]), FM.fname(parts[1]),
 				FM.fmt_time(state.fusion_progress[f])], 13)
 			fusion_box.add_child(r)
@@ -601,7 +605,7 @@ func _update_hud() -> void:
 			var npc: Dictionary = FM.NPCS[o["npc"]]
 			var t3: int = o["type"]
 			ic2.texture = UIKit.tex(FM.seed_path(t3))
-			r2.text = "[b]%s[/b] [color=#7a5a44](%s)[/color]\n[i]\"%s\"[/i]\nWants [b]%d/%d[/b] [color=%s]%s[/color] essences  ->  [color=#a06a00]+%s gold[/color]" % [
+			r2.text = "[b]%s[/b] [color=#7a5a44](%s)[/color]\n[i]\"%s\"[/i]\nWants [b]%d/%d[/b] [color=%s]%s[/color] → [color=#a06a00]+%s gold[/color]" % [
 				npc["name"], npc["title"], npc["line"], o["have"], o["need"], FM.hexs(FM.FLOWERS[t3]["color"].darkened(0.2)), FM.fname(t3), FM.fmt(o["reward"])]
 			dl.visible = true
 			sk.visible = true
@@ -1320,6 +1324,12 @@ func open_settings() -> void:
 	reset.pressed.connect(_confirm_reset)
 	h2.add_child(reset)
 	h2.add_child(UIKit.spacer())
+	var to_title := UIKit.button("Save & title screen", Vector2(220, 40))
+	to_title.pressed.connect(func():
+		save()
+		Sfx.play("click")
+		get_tree().change_scene_to_file("res://scenes/title.tscn"))
+	h2.add_child(to_title)
 	var ok := UIKit.button("Close", Vector2(160, 40))
 	ok.pressed.connect(func(): save(); close_modal())
 	h2.add_child(ok)
