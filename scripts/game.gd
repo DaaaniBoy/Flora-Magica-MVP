@@ -1290,7 +1290,7 @@ func open_encyclopedia() -> void:
 
 func open_settings() -> void:
 	close_modal()
-	var m := UIKit.modal(modal_layer, 620, 600, "Settings")
+	var m := UIKit.modal(modal_layer, 640, 620, "Settings")
 	var v: VBoxContainer = m[1]
 	for key in ["music", "ambience", "sfx"]:
 		var h := UIKit.hbox(10)
@@ -1309,6 +1309,20 @@ func open_settings() -> void:
 			Sfx.set_volumes(state.settings["music"], state.settings["sfx"], state.settings["ambience"]))
 		h.add_child(sl)
 		v.add_child(h)
+	var hr := UIKit.hbox(10)
+	var rl := UIKit.label("Window size", 17)
+	rl.custom_minimum_size = Vector2(220, 0)
+	hr.add_child(rl)
+	var ob := OptionButton.new()
+	ob.custom_minimum_size = Vector2(300, 36)
+	ob.focus_mode = Control.FOCUS_NONE
+	var opts: Array = SaveManager.available_resolutions()
+	for r in opts:
+		ob.add_item(r)
+	ob.selected = maxi(0, opts.find(SaveManager.resolution))
+	ob.item_selected.connect(func(i): SaveManager.set_resolution(opts[i]); Sfx.play("click"))
+	hr.add_child(ob)
+	v.add_child(hr)
 	var help := UIKit.rich("""[b]How to play[/b]
 - Buy seeds and plant them in vases. Click flowers to [b]water[/b] them, click again when they sparkle to [b]harvest[/b].
 - Neighbours matter! Hover a flower to see its aura. Fire<->Air, Earth<->Water, Water<->Earth... find the best layout.

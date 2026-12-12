@@ -19,8 +19,8 @@ var menu_items: Array[String] = []       # ids: continue / new / options
 var menu_idx := 0
 var confirm_idx := 1                     # 0 = YES, 1 = NO (safe default)
 var options_idx := 0
-const OPTION_KEYS := ["music", "sfx", "ambience", "back"]
-const OPTION_NAMES := {"music": "MUSIC", "sfx": "SOUND FX", "ambience": "AMBIENCE", "back": "BACK"}
+const OPTION_KEYS := ["resolution", "music", "sfx", "ambience", "back"]
+const OPTION_NAMES := {"resolution": "WINDOW", "music": "MUSIC", "sfx": "SOUND FX", "ambience": "AMBIENCE", "back": "BACK"}
 
 var logo: Label
 var logo_shadow: Label
@@ -49,6 +49,7 @@ var shot_overlay := ""
 
 func _ready() -> void:
 	theme = UIKit.make_theme()
+	theme.default_font = UIKit.font()   # the title screen keeps the pixel font, at crisp sizes
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	for a in OS.get_cmdline_user_args():
 		if a == "--demo" or a == "--fresh":
@@ -140,14 +141,14 @@ func _build_scene() -> void:
 	add_child(logo_shadow)
 	logo = _logo_label(Color("#ffe39a"), 16)
 	add_child(logo)
-	subtitle = UIKit.label("~ a cozy magic flower shop ~", 34, Color("#fff4e0"), HORIZONTAL_ALIGNMENT_CENTER)
+	subtitle = UIKit.label("~ a cozy magic flower shop ~", 30, Color("#fff4e0"), HORIZONTAL_ALIGNMENT_CENTER)
 	subtitle.add_theme_constant_override("outline_size", 10)
 	subtitle.add_theme_color_override("font_outline_color", Color("#3b1f3a"))
 	subtitle.position = Vector2(0, 268)
 	subtitle.size = Vector2(1600, 50)
 	add_child(subtitle)
 
-	press_start = UIKit.label("PRESS START", 44, Color("#fff4e0"), HORIZONTAL_ALIGNMENT_CENTER)
+	press_start = UIKit.label("PRESS START", 40, Color("#fff4e0"), HORIZONTAL_ALIGNMENT_CENTER)
 	press_start.add_theme_font_override("font", UIKit.font(true))
 	press_start.add_theme_constant_override("outline_size", 12)
 	press_start.add_theme_color_override("font_outline_color", Color("#3b1f3a"))
@@ -222,7 +223,7 @@ func _row(parent: VBoxContainer, size := 40, name_w := 0.0) -> HBoxContainer:
 		txt.custom_minimum_size = Vector2(name_w, 0)
 	h.add_child(txt)
 	var val := UIKit.label("", size, INK_GB, HORIZONTAL_ALIGNMENT_RIGHT)
-	val.custom_minimum_size = Vector2(size * 4.2, 0)
+	val.custom_minimum_size = Vector2(size * 6.0, 0)
 	val.visible = false
 	h.add_child(val)
 	parent.add_child(h)
@@ -273,7 +274,7 @@ func _build_info() -> void:
 		if float(ep[k]) > 0.0:
 			known += 1
 	var secs := int(float(save_data.get("play_time", 0.0)))
-	v.add_child(UIKit.label(kingdom.to_upper(), 26, Color("#7a3d6a")))
+	v.add_child(UIKit.label(kingdom.to_upper(), 30, Color("#7a3d6a")))
 	info_grid = GridContainer.new()
 	info_grid.columns = 2
 	info_grid.add_theme_constant_override("h_separation", 40)
@@ -281,8 +282,8 @@ func _build_info() -> void:
 	v.add_child(info_grid)
 	for pair in [["GOLD", FM.fmt(gold)], ["SCROLLS", str(scrolls)], ["PRESTIGE", str(pc)],
 			["FLOWERS", "%d/%d" % [known, FM.FLOWERS.size()]], ["TIME", "%d:%02d" % [secs / 3600, (secs / 60) % 60]]]:
-		info_grid.add_child(UIKit.label(pair[0], 26, INK_GB))
-		var val := UIKit.label(pair[1], 26, INK_GB, HORIZONTAL_ALIGNMENT_RIGHT)
+		info_grid.add_child(UIKit.label(pair[0], 30, INK_GB))
+		var val := UIKit.label(pair[1], 30, INK_GB, HORIZONTAL_ALIGNMENT_RIGHT)
 		val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_grid.add_child(val)
 
@@ -291,7 +292,7 @@ func _build_confirm() -> void:
 	var b := _gb_box(Vector2(430, 390), Vector2(740, 0))
 	confirm_box = b[0]
 	var v: VBoxContainer = b[1]
-	var msg := UIKit.label("Start a new game?\nYour saved garden will be lost!", 32, INK_GB)
+	var msg := UIKit.label("Start a new game?\nYour saved garden will be lost!", 30, INK_GB)
 	msg.add_theme_constant_override("line_spacing", 8)
 	v.add_child(msg)
 	for i in 2:
@@ -307,12 +308,12 @@ func _build_confirm() -> void:
 
 
 func _build_options() -> void:
-	var b := _gb_box(Vector2(510, 370), Vector2(580, 0))
+	var b := _gb_box(Vector2(450, 340), Vector2(700, 0))
 	options_box = b[0]
 	var v: VBoxContainer = b[1]
-	v.add_child(UIKit.label("OPTIONS", 32, Color("#7a5a44")))
+	v.add_child(UIKit.label("OPTIONS", 30, Color("#7a5a44")))
 	for i in OPTION_KEYS.size():
-		var row := _row(v, 36, 250)
+		var row := _row(v, 40, 280)
 		var idx := i
 		row.mouse_entered.connect(func():
 			if phase == Phase.OPTIONS and options_idx != idx:
@@ -328,7 +329,7 @@ func _build_options() -> void:
 					var val := row.get_child(2) as Control
 					_change_option(1 if e.position.x > val.position.x + val.size.x * 0.5 else -1))
 		options_rows.append(row)
-	v.add_child(UIKit.label("< / > change the volume", 22, Color("#7a5a44")))
+	v.add_child(UIKit.label("< / > change the value", 20, Color("#7a5a44")))
 
 
 func _is_click(e: InputEvent) -> bool:
@@ -359,7 +360,9 @@ func _refresh() -> void:
 	for i in options_rows.size():
 		var key: String = OPTION_KEYS[i]
 		var val := ""
-		if key != "back":
+		if key == "resolution":
+			val = "< %s >" % SaveManager.resolution.to_upper().replace("X", "x")
+		elif key != "back":
 			val = "< %d%% >" % roundi(float(settings[key]) * 100.0)
 		_set_row(options_rows[i], i == options_idx, OPTION_NAMES[key], val)
 
@@ -447,6 +450,11 @@ func _back() -> void:
 func _change_option(d: int) -> void:
 	var key: String = OPTION_KEYS[options_idx]
 	if key == "back":
+		return
+	if key == "resolution":
+		SaveManager.cycle_resolution(d)
+		Sfx.play("click")
+		_refresh()
 		return
 	settings[key] = clampf(snappedf(float(settings[key]) + 0.1 * d, 0.1), 0.0, 1.0)
 	Sfx.set_volumes(settings["music"], settings["sfx"], settings["ambience"])

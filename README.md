@@ -9,7 +9,7 @@ helps (or hinders) its neighbours. This version implements the full **GDD v3.0**
 
 The game opens on a title screen: press any key, then pick **Continue** (shows your
 kingdom, gold, scrolls and play time), **New Game** (asks before erasing a save) or
-**Options** (volumes). Arrows + Enter/Z, Esc/X to go back, or use the mouse.
+**Options** (window size / fullscreen and volumes). Arrows + Enter/Z, Esc/X to go back, or use the mouse.
 Settings > *Save & title screen* returns there.
 
 1. Pick a seed in the **Seed Shop** (left) and click an empty vase.
@@ -42,7 +42,9 @@ Settings > *Save & title screen* returns there.
 - **Kingdom Orders**: NPCs ask for essences and pay a bonus.
 - **Encyclopedia** with silhouettes for undiscovered flowers.
 - **AFK gains** (capped at 24h), autosave every 20 s and on exit.
-- Its own pixel font (regular + bold, with Portuguese accents), built by `tools/gen_font.py`.
+- Its own pixel font for titles (regular + bold, with Portuguese accents), built by `tools/gen_font.py`;
+  body text uses the system UI font so it stays sharp at any window size.
+- Window size option (1280x720 up to 2560x1440, or fullscreen), saved in `user://config.json`.
 - Pixel art and a lo-fi music + shop ambience soundtrack, with volume controls in Settings.
 
 All balance numbers live in [`scripts/data.gd`](scripts/data.gd) so they can be tuned

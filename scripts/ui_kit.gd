@@ -33,10 +33,31 @@ static func font(bold := false) -> Font:
 	return _fonts[key]
 
 
+## Clean font for body text, numbers and buttons. Uses the operating system's UI font
+## (Segoe UI on Windows) so small text stays sharp at any window size; nothing is bundled.
+static func text_font(bold := false) -> Font:
+	var key := "text_bold" if bold else "text"
+	if not _fonts.has(key):
+		var sf := SystemFont.new()
+		sf.font_names = PackedStringArray(["Segoe UI", "Trebuchet MS", "Helvetica Neue", "Ubuntu", "Noto Sans", "DejaVu Sans", "Arial", "sans-serif"])
+		sf.font_weight = 700 if bold else 500
+		sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		sf.hinting = TextServer.HINTING_LIGHT
+		sf.fallbacks = [ThemeDB.fallback_font]
+		_fonts[key] = sf
+	return _fonts[key]
+
+
+## Pixel-font sizes snapped to multiples of 10 px (the font is 10 px per em), so every
+## font pixel covers whole screen pixels and stays crisp.
+static func pixel_size(size: int) -> int:
+	return maxi(20, roundi(size / 10.0) * 10)
+
+
 static func italic() -> Font:
 	if not _fonts.has("italic"):
 		var v := FontVariation.new()
-		v.base_font = font()
+		v.base_font = text_font()
 		v.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.2, 1), Vector2.ZERO)
 		_fonts["italic"] = v
 	return _fonts["italic"]
@@ -67,13 +88,14 @@ static func box(bg: Color, border: Color = WOOD, bw: int = 3, radius: int = 12, 
 
 static func make_theme() -> Theme:
 	var t := Theme.new()
-	t.default_font = font()
+	t.default_font = text_font()
 	t.default_font_size = 16
-	t.set_font("font", "Button", font(true))
-	t.set_font("bold_font", "RichTextLabel", font(true))
+	t.set_font("font", "Button", text_font(true))
+	t.set_font("bold_font", "RichTextLabel", text_font(true))
 	t.set_font("italics_font", "RichTextLabel", italic())
-	t.set_font("bold_italics_font", "RichTextLabel", font(true))
+	t.set_font("bold_italics_font", "RichTextLabel", text_font(true))
 	t.set_font("font", "TabContainer", font(true))
+	t.set_font_size("font_size", "TabContainer", 20)
 
 	t.set_color("font_color", "Label", INK)
 	t.set_color("default_color", "RichTextLabel", INK)
@@ -119,7 +141,6 @@ static func make_theme() -> Theme:
 	t.set_color("font_selected_color", "TabContainer", INK)
 	t.set_color("font_unselected_color", "TabContainer", INK_SOFT)
 	t.set_color("font_hovered_color", "TabContainer", INK)
-	t.set_font_size("font_size", "TabContainer", 18)
 
 	var grab := box(GOLD, WOOD, 2, 8, false)
 	t.set_stylebox("slider", "HSlider", box(Color("#e6d5b8"), WOOD, 1, 4, false))
@@ -139,7 +160,7 @@ static func label(text: String, size := 16, color := INK, align := HORIZONTAL_AL
 
 
 static func title(text: String, size := 22, color := WOOD_D) -> Label:
-	var l := label(text, size, color, HORIZONTAL_ALIGNMENT_CENTER)
+	var l := label(text, pixel_size(size), color, HORIZONTAL_ALIGNMENT_CENTER)
 	l.add_theme_font_override("font", font(true))
 	return l
 

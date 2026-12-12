@@ -40,6 +40,8 @@ func _initialize() -> void:
 	t.menu_idx = t.menu_items.find("options")
 	key(t, KEY_Z)
 	check(t.phase == P.OPTIONS and t.options_box.visible, "OPTIONS opens")
+	check(t.OPTION_KEYS[t.options_idx] == "resolution", "WINDOW is the first option")
+	key(t, KEY_DOWN)
 	var before: float = t.settings["music"]
 	key(t, KEY_LEFT)
 	check(is_equal_approx(t.settings["music"], clampf(snappedf(before - 0.1, 0.1), 0.0, 1.0)), "left lowers the music")
