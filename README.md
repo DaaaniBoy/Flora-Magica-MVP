@@ -5,11 +5,19 @@ You are a little mage running a magic flower shop: plant elemental flowers, wate
 harvest their essences, sell them for gold, and arrange the garden so each flower
 helps (or hinders) its neighbours. This version implements the full **GDD v3.0**.
 
+## Download
+
+Grab the latest **`FloraMagica-Setup-<version>.exe`** from the
+[Releases](https://github.com/DaaaniBoy/Flora-Magica-MVP/releases) page and run it. It installs
+for your Windows user (no admin needed), adds Start menu / desktop shortcuts and can be removed
+from *Settings > Apps*. A portable `.zip` is there too. Windows SmartScreen may warn because the
+installer is not code-signed: click *More info > Run anyway*.
+
 ## How to play
 
 The game opens on a title screen: press any key, then pick **Continue** (shows your
 kingdom, gold, scrolls and play time), **New Game** (asks before erasing a save) or
-**Options** (window size / fullscreen and volumes). Arrows + Enter/Z, Esc/X to go back, or use the mouse.
+**Options** (window size / fullscreen, light or dark theme, volumes). Arrows + Enter/Z, Esc/X to go back, or use the mouse.
 Settings > *Save & title screen* returns there.
 
 1. Pick a seed in the **Seed Shop** (left) and click an empty vase.
@@ -44,7 +52,8 @@ Settings > *Save & title screen* returns there.
 - **AFK gains** (capped at 24h), autosave every 20 s and on exit.
 - Its own pixel font for titles (regular + bold, with Portuguese accents), built by `tools/gen_font.py`;
   body text uses the system UI font so it stays sharp at any window size.
-- Window size option (1280x720 up to 2560x1440, or fullscreen), saved in `user://config.json`.
+- Window size option (1280x720 up to 2560x1440, or fullscreen) and a **dark theme**
+  ("night shop"), both saved in `user://config.json`.
 - Pixel art and a lo-fi music + shop ambience soundtrack, with volume controls in Settings.
 
 All balance numbers live in [`scripts/data.gd`](scripts/data.gd) so they can be tuned
@@ -62,9 +71,10 @@ in one place.
 | `scripts/slot.gd` | One garden cell |
 | `scripts/skill_tree.gd`, `scripts/encyclopedia.gd` | Menus |
 | `scripts/ui_kit.gd` | Theme and UI helpers |
-| `scripts/save_manager.gd`, `scripts/audio.gd` | Autoloads (save, sound) |
+| `scripts/save_manager.gd`, `scripts/audio.gd`, `scripts/palette.gd` | Autoloads (save + display options, sound, dark theme) |
 | `assets/` | Generated sprites and audio |
-| `tools/gen_art.py`, `tools/gen_audio.py`, `tools/gen_font.py` | Scripts that regenerate the assets (Python + Pillow/numpy/fontTools) |
+| `tools/gen_art.py`, `tools/gen_audio.py`, `tools/gen_font.py`, `tools/gen_icon.py` | Scripts that regenerate the assets (Python + Pillow/numpy/fontTools) |
+| `installer/`, `tools/build_installer.py` | Windows installer (IExpress, built into Windows) |
 | `tests/` | Headless tests |
 
 ## Running the tests
@@ -73,6 +83,7 @@ in one place.
 godot --headless --path . -s tests/test_state.gd
 godot --headless --path . -s tests/test_game_flow.gd -- --fresh
 godot --headless --path . -s tests/test_title.gd
+godot --headless --path . -s tests/test_fuzz.gd -- --fresh   # randomised playtest
 ```
 
 Command-line options for the game: `--fresh` starts a new game without loading or
@@ -82,3 +93,9 @@ In debug builds, **M** gives +1,000 gold and **P** gives +1,000,000 gold.
 ## Building
 
 `export_presets.cfg` has a Windows preset that exports to `Build_Flora_Magica_Win/`.
+
+To build the installer and the portable zip into `dist/`:
+
+```
+python tools/build_installer.py path/to/godot.exe
+```

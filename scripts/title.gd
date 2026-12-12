@@ -19,8 +19,8 @@ var menu_items: Array[String] = []       # ids: continue / new / options
 var menu_idx := 0
 var confirm_idx := 1                     # 0 = YES, 1 = NO (safe default)
 var options_idx := 0
-const OPTION_KEYS := ["resolution", "music", "sfx", "ambience", "back"]
-const OPTION_NAMES := {"resolution": "WINDOW", "music": "MUSIC", "sfx": "SOUND FX", "ambience": "AMBIENCE", "back": "BACK"}
+const OPTION_KEYS := ["resolution", "theme", "music", "sfx", "ambience", "back"]
+const OPTION_NAMES := {"resolution": "WINDOW", "theme": "THEME", "music": "MUSIC", "sfx": "SOUND FX", "ambience": "AMBIENCE", "back": "BACK"}
 
 var logo: Label
 var logo_shadow: Label
@@ -50,6 +50,7 @@ var shot_overlay := ""
 func _ready() -> void:
 	theme = UIKit.make_theme()
 	theme.default_font = UIKit.font()   # the title screen keeps the pixel font, at crisp sizes
+	Palette.register_root(self)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	for a in OS.get_cmdline_user_args():
 		if a == "--demo" or a == "--fresh":
@@ -65,6 +66,8 @@ func _ready() -> void:
 	var st: Dictionary = save_data.get("settings", {})
 	for k in settings.keys():
 		settings[k] = float(st.get(k, settings[k]))
+	for k in SaveManager.pending_settings:   # volumes changed here before a reload
+		settings[k] = float(SaveManager.pending_settings[k])
 	Sfx.set_volumes(settings["music"], settings["sfx"], settings["ambience"])
 	Sfx.start_background()
 
@@ -80,6 +83,11 @@ func _ready() -> void:
 	add_child(fade)
 	create_tween().tween_property(fade, "color:a", 0.0, 0.8)
 	_set_phase(Phase.START)
+	if SaveManager.reopen_options:
+		SaveManager.reopen_options = false
+		fade.color.a = 0.0
+		options_idx = OPTION_KEYS.find("theme")
+		_set_phase(Phase.OPTIONS)
 	if shot_path != "":
 		_screenshot_later()
 
@@ -91,6 +99,7 @@ func _build_scene() -> void:
 	var bg := UIKit.icon("res://assets/sprites/background.png", Vector2(1600, 900))
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.size = Vector2(1600, 900)
+	bg.set_meta("palette_night", true)
 	add_child(bg)
 	var tint := ColorRect.new()
 	tint.color = Color(0.17, 0.09, 0.2, 0.42)
@@ -146,6 +155,7 @@ func _build_scene() -> void:
 	subtitle.add_theme_color_override("font_outline_color", Color("#3b1f3a"))
 	subtitle.position = Vector2(0, 268)
 	subtitle.size = Vector2(1600, 50)
+	subtitle.set_meta("palette_skip", true)
 	add_child(subtitle)
 
 	press_start = UIKit.label("PRESS START", 40, Color("#fff4e0"), HORIZONTAL_ALIGNMENT_CENTER)
@@ -154,6 +164,7 @@ func _build_scene() -> void:
 	press_start.add_theme_color_override("font_outline_color", Color("#3b1f3a"))
 	press_start.position = Vector2(0, 520)
 	press_start.size = Vector2(1600, 60)
+	press_start.set_meta("palette_skip", true)
 	add_child(press_start)
 
 	footer = UIKit.label("Arrows: move   Enter / Z: select   Esc / X: back      v1.0", 20, Color("#fff4e0", 0.85), HORIZONTAL_ALIGNMENT_CENTER)
@@ -161,6 +172,7 @@ func _build_scene() -> void:
 	footer.add_theme_color_override("font_outline_color", Color("#2b1530"))
 	footer.position = Vector2(0, 862)
 	footer.size = Vector2(1600, 30)
+	footer.set_meta("palette_skip", true)
 	add_child(footer)
 
 
@@ -172,6 +184,7 @@ func _logo_label(col: Color, outline: int) -> Label:
 		l.add_theme_color_override("font_outline_color", Color("#5e2a4a"))
 	l.position = Vector2(0, 110)
 	l.size = Vector2(1600, 160)
+	l.set_meta("palette_skip", true)
 	return l
 
 
@@ -308,7 +321,7 @@ func _build_confirm() -> void:
 
 
 func _build_options() -> void:
-	var b := _gb_box(Vector2(450, 340), Vector2(700, 0))
+	var b := _gb_box(Vector2(450, 322), Vector2(700, 0))
 	options_box = b[0]
 	var v: VBoxContainer = b[1]
 	v.add_child(UIKit.label("OPTIONS", 30, Color("#7a5a44")))
@@ -362,6 +375,8 @@ func _refresh() -> void:
 		var val := ""
 		if key == "resolution":
 			val = "< %s >" % SaveManager.resolution.to_upper().replace("X", "x")
+		elif key == "theme":
+			val = "< DARK >" if Palette.dark else "< LIGHT >"
 		elif key != "back":
 			val = "< %d%% >" % roundi(float(settings[key]) * 100.0)
 		_set_row(options_rows[i], i == options_idx, OPTION_NAMES[key], val)
@@ -450,6 +465,13 @@ func _back() -> void:
 func _change_option(d: int) -> void:
 	var key: String = OPTION_KEYS[options_idx]
 	if key == "back":
+		return
+	if key == "theme":
+		SaveManager.set_dark_theme(not Palette.dark)
+		SaveManager.pending_settings = settings.duplicate()
+		SaveManager.reopen_options = true
+		Sfx.play("click")
+		get_tree().reload_current_scene()
 		return
 	if key == "resolution":
 		SaveManager.cycle_resolution(d)

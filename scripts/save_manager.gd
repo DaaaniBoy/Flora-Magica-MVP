@@ -13,6 +13,9 @@ var pending_settings := {}
 const CONFIG_PATH := "user://config.json"
 const RESOLUTIONS := ["1280x720", "1366x768", "1440x810", "1600x900", "1920x1080", "2560x1440", "Fullscreen"]
 var resolution := ""
+var dark_theme := false
+## Lets the title screen reopen its Options box after reloading for a theme change.
+var reopen_options := false
 
 
 func _ready() -> void:
@@ -21,6 +24,7 @@ func _ready() -> void:
 		var d = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			resolution = str(d.get("resolution", ""))
+			dark_theme = bool(d.get("dark_theme", false))
 	if resolution not in available_resolutions():
 		resolution = best_resolution()
 	for a in OS.get_cmdline_user_args():
@@ -86,10 +90,16 @@ func apply_resolution() -> void:
 	DisplayServer.window_set_position(scr.position + (scr.size - s) / 2)
 
 
+func set_dark_theme(on: bool) -> void:
+	dark_theme = on
+	Palette.dark = on
+	save_config()
+
+
 func save_config() -> void:
 	var f := FileAccess.open(CONFIG_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"resolution": resolution}))
+		f.store_string(JSON.stringify({"resolution": resolution, "dark_theme": dark_theme}))
 
 
 func _parse(r: String) -> Vector2i:

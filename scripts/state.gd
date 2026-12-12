@@ -896,6 +896,7 @@ func to_dict() -> Dictionary:
 		"ever_planted": _keys_to_str(ever_planted), "essences_harvested": _keys_to_str(essences_harvested),
 		"gold_by_type": _keys_to_str(gold_by_type), "run_gold_by_type": _keys_to_str(run_gold_by_type),
 		"storm_time": storm_time, "ladybug_time": ladybug_time,
+		"infestation_time": infestation_time, "infestation_debuff": infestation_debuff,
 		"orders": orders, "orders_done": orders_done,
 		"play_time": play_time, "tutorial_step": tutorial_step, "settings": settings,
 	}
@@ -927,6 +928,8 @@ func from_dict(d: Dictionary) -> void:
 	_load_int_map(run_gold_by_type, d.get("run_gold_by_type", {}), false)
 	storm_time = float(d.get("storm_time", 0.0))
 	ladybug_time = float(d.get("ladybug_time", 0.0))
+	infestation_time = float(d.get("infestation_time", 0.0))
+	infestation_debuff = bool(d.get("infestation_debuff", false)) and infestation_time > 0.0
 	orders_done = int(d.get("orders_done", 0))
 	play_time = float(d.get("play_time", 0.0))
 	tutorial_step = int(d.get("tutorial_step", 0))
@@ -940,7 +943,8 @@ func from_dict(d: Dictionary) -> void:
 		cells[i]["vase"] = bool(c.get("vase", false))
 		cells[i]["type"] = int(c.get("type", -1))
 		cells[i]["growth"] = float(c.get("growth", 0.0))
-		cells[i]["pest"] = -1.0
+		# pests survive a restart only while their infestation is still running
+		cells[i]["pest"] = float(c.get("pest", -1.0)) if infestation_time > 0.0 and cells[i]["type"] >= 0 else -1.0
 	if vase_count() == 0:
 		cells[cells.size() / 2]["vase"] = true
 	orders.clear()

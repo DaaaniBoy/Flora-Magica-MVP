@@ -15,12 +15,13 @@ config/description="A cozy incremental garden of magical elemental flowers."
 config/version="1.0.0"
 run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://assets/icon.png"
 
 [autoload]
 
 SaveManager="*res://scripts/save_manager.gd"
 Sfx="*res://scripts/audio.gd"
+Palette="*res://scripts/palette.gd"
 
 [display]
 

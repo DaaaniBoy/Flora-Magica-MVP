@@ -15,6 +15,8 @@ var demo := false
 var no_save := false
 var shot_path := ""
 var shot_overlay := ""
+## Survives the scene reload done when the theme changes, so Settings reopens.
+static var _reopen_settings := false
 
 # --- nodes ---------------------------------------------------------------------------------
 var garden_panel: PanelContainer
@@ -65,6 +67,7 @@ var _pending_offline := {}
 
 func _ready() -> void:
 	theme = UIKit.make_theme()
+	Palette.register_root(self)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	state = GameState.new()
 	_parse_args()
@@ -91,6 +94,7 @@ func _ready() -> void:
 	fx_layer = Control.new()
 	fx_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.set_meta("palette_skip", true)
 	add_child(fx_layer)
 	_build_creatures()
 	modal_layer = Control.new()
@@ -117,6 +121,9 @@ func _ready() -> void:
 		_show_welcome_back(_pending_offline)
 	if shot_path != "":
 		_screenshot_later()
+	elif _reopen_settings:
+		_reopen_settings = false
+		open_settings()
 
 
 func _parse_args() -> void:
@@ -138,6 +145,7 @@ func _build_background() -> void:
 	var bg := UIKit.icon("res://assets/sprites/background.png", Vector2(1600, 900))
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.size = Vector2(1600, 900)
+	bg.set_meta("palette_night", true)
 	add_child(bg)
 
 
@@ -149,11 +157,13 @@ func _build_garden() -> void:
 	garden_panel.position = GARDEN_POS - Vector2(12, 12)
 	garden_panel.size = Vector2(GARDEN_SIZE + 24, GARDEN_SIZE + 24)
 	garden_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	garden_panel.set_meta("palette_skip", true)
 	add_child(garden_panel)
 	grid_holder = Control.new()
 	grid_holder.position = GARDEN_POS
 	grid_holder.size = Vector2(GARDEN_SIZE, GARDEN_SIZE)
 	grid_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid_holder.set_meta("palette_skip", true)
 	add_child(grid_holder)
 	_rebuild_grid()
 	mage = UIKit.icon("res://assets/sprites/mage_0.png", Vector2(120, 160))
@@ -396,6 +406,7 @@ func _build_tooltip() -> void:
 	tip_text.custom_minimum_size = Vector2(330, 0)
 	tip_text.add_theme_color_override("default_color", Color("#fff4e0"))
 	tooltip.add_child(tip_text)
+	tooltip.set_meta("palette_skip", true)
 	add_child(tooltip)
 
 
@@ -1290,7 +1301,7 @@ func open_encyclopedia() -> void:
 
 func open_settings() -> void:
 	close_modal()
-	var m := UIKit.modal(modal_layer, 640, 620, "Settings")
+	var m := UIKit.modal(modal_layer, 640, 590, "Settings")
 	var v: VBoxContainer = m[1]
 	for key in ["music", "ambience", "sfx"]:
 		var h := UIKit.hbox(10)
@@ -1323,6 +1334,24 @@ func open_settings() -> void:
 	ob.item_selected.connect(func(i): SaveManager.set_resolution(opts[i]); Sfx.play("click"))
 	hr.add_child(ob)
 	v.add_child(hr)
+	var ht := UIKit.hbox(10)
+	var tl := UIKit.label("Theme", 17)
+	tl.custom_minimum_size = Vector2(220, 0)
+	ht.add_child(tl)
+	var tb := OptionButton.new()
+	tb.custom_minimum_size = Vector2(300, 36)
+	tb.focus_mode = Control.FOCUS_NONE
+	tb.add_item("Light (day shop)")
+	tb.add_item("Dark (night shop)")
+	tb.selected = 1 if Palette.dark else 0
+	tb.item_selected.connect(func(i):
+		Sfx.play("click")
+		SaveManager.set_dark_theme(i == 1)
+		save()
+		_reopen_settings = true
+		get_tree().reload_current_scene())
+	ht.add_child(tb)
+	v.add_child(ht)
 	var help := UIKit.rich("""[b]How to play[/b]
 - Buy seeds and plant them in vases. Click flowers to [b]water[/b] them, click again when they sparkle to [b]harvest[/b].
 - Neighbours matter! Hover a flower to see its aura. Fire<->Air, Earth<->Water, Water<->Earth... find the best layout.
