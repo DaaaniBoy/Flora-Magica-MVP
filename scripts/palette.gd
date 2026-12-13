@@ -22,6 +22,9 @@ var _bb := RegEx.new()
 
 
 func _ready() -> void:
+	# run after every screen's _process, so a light colour set this frame is converted
+	# before the frame is drawn (otherwise it flashes for one frame)
+	process_priority = 1000
 	_bb.compile("\\[color=#([0-9a-fA-F]{6})\\]")
 	dark = SaveManager.dark_theme or "--dark" in OS.get_cmdline_user_args()
 	get_tree().node_added.connect(_on_node_added)
@@ -40,6 +43,22 @@ func col(c: Color) -> Color:
 		return Color.from_ok_hsl(c.ok_hsl_h, minf(c.ok_hsl_s, 0.75), maxf(l, 0.95 - l * 0.6), c.a)
 	# bright accents (gold, green, red...) stay, but never too dark to read
 	return Color.from_ok_hsl(c.ok_hsl_h, c.ok_hsl_s, maxf(l, 0.66), c.a)
+
+
+## Sets a RichTextLabel's BBCode only when it changed, already in the active palette.
+func set_rich(r: RichTextLabel, text: String) -> void:
+	var t := map_bbcode(text)
+	if r.text != t:
+		r.text = t
+	r.set_meta("pc_text", t)
+
+
+## Sets a colour override only when it changed, already in the active palette.
+func set_color(c: Control, name: String, color: Color) -> void:
+	var m := col(color)
+	if not c.has_theme_color_override(name) or c.get_theme_color(name) != m:
+		c.add_theme_color_override(name, m)
+	c.set_meta("pc_" + name, m)
 
 
 func map_bbcode(text: String) -> String:
@@ -62,6 +81,9 @@ func _on_node_added(n: Node) -> void:
 	var root: Node = null
 	var p: Node = n
 	while p != null:
+		if p is Window and p != get_tree().root:
+			return   # popups (OptionButton lists...) are styled by the converted theme instead;
+			         # their internal nodes use the engine's shared default styleboxes
 		if p.has_meta("palette_skip"):
 			return
 		if p.has_meta("palette_root"):
@@ -132,6 +154,8 @@ func _apply(c: Control) -> void:
 
 
 func _map_box(sb: StyleBox) -> void:
+	if not dark:
+		return
 	if sb is StyleBoxFlat and not sb.has_meta("palette_done"):
 		var f := sb as StyleBoxFlat
 		f.bg_color = col(f.bg_color)

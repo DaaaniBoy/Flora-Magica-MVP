@@ -47,6 +47,7 @@ var hint_label: RichTextLabel
 var fusion_box: VBoxContainer
 var yield_box: VBoxContainer
 var _yield_sig := ""
+var _fusion_sig: Array = []
 var mage: TextureRect
 var creatures := {}
 var creature_busy := {}
@@ -306,7 +307,7 @@ func _build_right() -> void:
 	p.size = Vector2(454, 790)
 	p.custom_minimum_size = Vector2(454, 790)
 	add_child(p)
-	var v := UIKit.vbox(6)
+	var v := UIKit.vbox(4)
 	p.add_child(v)
 	v.add_child(UIKit.title("Cultivation Upgrades", 20))
 	vase_btn = _upgrade_button("vase", "res://Sprites/emptyvasef1.png")
@@ -340,10 +341,10 @@ func _build_right() -> void:
 
 
 func _upgrade_button(id: String, icon_path: String) -> Button:
-	var b := UIKit.button("", Vector2(0, 66))
+	var b := UIKit.button("", Vector2(0, 62))
 	var h := UIKit.hbox(8)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.position = Vector2(8, 6)
+	h.position = Vector2(8, 4)
 	h.size = Vector2(420, 54)
 	b.add_child(h)
 	h.add_child(UIKit.icon(icon_path, Vector2(44, 44)))
@@ -378,6 +379,10 @@ func _order_card(k: int) -> PanelContainer:
 	bv.add_child(deliver)
 	bv.add_child(skip)
 	h.add_child(bv)
+	# the customer's quote lives in the tooltip, so every card is the same height
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.mouse_entered.connect(func(): _show_ui_tip("order:%d" % k))
+	p.mouse_exited.connect(_hide_tip)
 	order_cards.append({"panel": p, "icon": ic, "text": r, "deliver": deliver, "skip": skip})
 	return p
 
@@ -467,6 +472,9 @@ func _process(delta: float) -> void:
 		displayed_gold = state.gold
 	gold_label.text = FM.fmt(displayed_gold)
 
+	if hover_idx >= 0 and open_modal != null and is_instance_valid(open_modal):
+		hover_idx = -1
+		_hide_tip()
 	hud_clock += delta
 	if hud_clock > 0.15:
 		hud_clock = 0.0
@@ -511,8 +519,8 @@ func _update_hud() -> void:
 	var s: Dictionary = FM.SEASONS[state.season]
 	var ab: int = s["abundant"]
 	var ra: int = s["rare"]
-	season_label.text = "[b][color=%s]%s[/color][/b]  [color=%s]%s[/color] abundant, [color=%s]%s[/color] rare" % [
-		FM.hexs(s["color"]), s["name"], FM.hexs(FM.FLOWERS[ab]["color"]), FM.fname(ab), FM.hexs(FM.FLOWERS[ra]["color"]), FM.fname(ra)]
+	UIKit.set_rich(season_label, "[b][color=%s]%s[/color][/b]  [color=%s]%s[/color] abundant, [color=%s]%s[/color] rare" % [
+		FM.hexs(s["color"]), s["name"], FM.hexs(FM.FLOWERS[ab]["color"]), FM.fname(ab), FM.hexs(FM.FLOWERS[ra]["color"]), FM.fname(ra)])
 	kingdom_label.text = "Garden %dx%d  -  Prestige %d  -  Global gold bonus +%.1f%%" % [state.grid_size, state.grid_size, state.prestige_count, (state.global_gold_mult() - 1.0) * 100.0]
 
 	# seed cards
@@ -527,7 +535,7 @@ func _update_hud() -> void:
 		if avail:
 			name_l.text = FM.fname(t)
 			cost_l.text = "%s gold" % FM.fmt(state.seed_cost(t))
-			cost_l.add_theme_color_override("font_color", UIKit.INK if state.gold >= state.seed_cost(t) else UIKit.RED)
+			UIKit.set_color(cost_l, "font_color", UIKit.INK if state.gold >= state.seed_cost(t) else UIKit.RED)
 			b.disabled = false
 		else:
 			name_l.text = "???"
@@ -536,21 +544,30 @@ func _update_hud() -> void:
 				cost_l.text = "%d%% found" % int(100.0 * state.fusion_progress[t] / FM.FUSION_SEED_SECONDS)
 			else:
 				cost_l.text = "Skill Tree"
-			cost_l.add_theme_color_override("font_color", UIKit.INK_SOFT)
+			UIKit.set_color(cost_l, "font_color", UIKit.INK_SOFT)
 			b.disabled = true
 		var sel: bool = mode == Mode.PLANT and selected_seed == t
-		b.add_theme_stylebox_override("normal", UIKit.box(Color("#d9f2c4") if sel else Color("#f7d9a8"), UIKit.GREEN if sel else UIKit.WOOD, 3 if sel else 2, 10))
-	# fusion discovery progress lines
-	for c in fusion_box.get_children():
-		c.queue_free()
+		if card.get("sel", null) != sel:   # only swap the style when the selection changes
+			card["sel"] = sel
+			b.add_theme_stylebox_override("normal", UIKit.box(Color("#d9f2c4") if sel else Color("#f7d9a8"), UIKit.GREEN if sel else UIKit.WOOD, 3 if sel else 2, 10))
+	# fusion discovery progress lines (rebuilt only when the list changes, text updated in place)
+	var hunting: Array = []
 	for f in FM.FUSIONS:
-		var key: String = FM.FLOWERS[f]["key"]
-		if state.has("seed_" + key) and not state.discovered[f]:
-			var parts: Array = FM.FLOWERS[f]["parts"]
-			var r := UIKit.rich("[color=%s]%s[/color]: %s + %s  [b]%s[/b]/30m" % [
-				FM.hexs(FM.FLOWERS[f]["color"].darkened(0.2)), FM.fname(f), FM.fname(parts[0]), FM.fname(parts[1]),
-				FM.fmt_time(state.fusion_progress[f])], 13)
-			fusion_box.add_child(r)
+		if state.has("seed_" + FM.FLOWERS[f]["key"]) and not state.discovered[f]:
+			hunting.append(f)
+	if hunting != _fusion_sig:
+		_fusion_sig = hunting
+		for c in fusion_box.get_children():
+			fusion_box.remove_child(c)
+			c.queue_free()
+		for f in hunting:
+			fusion_box.add_child(UIKit.rich("", 13))
+	for k in hunting.size():
+		var f: int = hunting[k]
+		var parts: Array = FM.FLOWERS[f]["parts"]
+		UIKit.set_rich(fusion_box.get_child(k), "[color=%s]%s[/color]: %s + %s  [b]%s[/b]/30m" % [
+			FM.hexs(FM.FLOWERS[f]["color"].darkened(0.2)), FM.fname(f), FM.fname(parts[0]), FM.fname(parts[1]),
+			FM.fmt_time(state.fusion_progress[f])])
 
 	_update_yield()
 	shovel_btn.text = "  Shovel: click a flower!" if mode == Mode.SHOVEL else "  Shovel (remove a flower)"
@@ -559,13 +576,13 @@ func _update_hud() -> void:
 	var vt: RichTextLabel = upgrade_cards["vase"]["text"]
 	var vb: Button = upgrade_cards["vase"]["button"]
 	if state.vase_count() >= state.max_vases():
-		vt.text = "[b]Vases[/b]  %d/%d  [color=#5c9e3f]MAX for this garden[/color]\nPrestige to expand the land." % [state.vase_count(), state.max_vases()]
+		UIKit.set_rich(vt, "[b]Vases[/b]  %d/%d  [color=#5c9e3f]MAX for this garden[/color]\nPrestige to expand the land." % [state.vase_count(), state.max_vases()])
 		vb.disabled = true
 	elif mode == Mode.VASE:
-		vt.text = "[b]Place your vase![/b]\nClick an empty patch of soil (right-click cancels)."
+		UIKit.set_rich(vt, "[b]Place your vase![/b]\nClick an empty patch of soil (right-click cancels).")
 		vb.disabled = false
 	else:
-		vt.text = "[b]Buy Vase[/b]  %d/%d\nCost: %s gold" % [state.vase_count(), state.max_vases(), _cost_str(state.vase_cost())]
+		UIKit.set_rich(vt, "[b]Buy Vase[/b]  %d/%d\nCost: %s gold" % [state.vase_count(), state.max_vases(), _cost_str(state.vase_cost())])
 		vb.disabled = false
 	for id in ["speed", "value", "can"]:
 		var u: Dictionary = FM.UPGRADES[id]
@@ -574,14 +591,14 @@ func _update_hud() -> void:
 		var b2: Button = upgrade_cards[id]["button"]
 		var effect := ""
 		match id:
-			"speed": effect = "-%ds growing time" % (2 * lv)
-			"value": effect = "+%d gold per essence" % (15 * lv)
+			"speed": effect = "+%d%% growing speed" % roundi(100.0 * (state.upgrade_mult("speed") - 1.0))
+			"value": effect = "+%d%% sell value" % roundi(100.0 * (state.upgrade_mult("value") - 1.0))
 			"can": effect = "%.1fs per watering click" % state.can_seconds()
 		if lv >= u["max"]:
-			t2.text = "[b]%s[/b]  Lv MAX\n%s" % [u["name"], effect]
+			UIKit.set_rich(t2, "[b]%s[/b]  Lv MAX\n%s" % [u["name"], effect])
 			b2.disabled = true
 		else:
-			t2.text = "[b]%s[/b]  Lv %d/%d  (%s)\nCost: %s gold" % [u["name"], lv, u["max"], effect, _cost_str(state.upgrade_cost(id))]
+			UIKit.set_rich(t2, "[b]%s[/b]  Lv %d/%d  (%s)\nCost: %s gold" % [u["name"], lv, u["max"], effect, _cost_str(state.upgrade_cost(id))])
 			b2.disabled = false
 
 	# prestige
@@ -589,13 +606,13 @@ func _update_hud() -> void:
 	var target := state.next_scroll_gold() if gain >= 1 else float(FM.PRESTIGE_GOLD)
 	prestige_bar.value = clampf(state.run_gold / target, 0.0, 1.0)
 	if gain >= 1:
-		prestige_info.text = "Earned this run: [b]%s[/b] gold. Reset for [color=#7a5cc7][b]+%d Magic Scroll%s[/b][/color]. Next scroll at %s." % [
-			FM.fmt(state.run_gold), gain, "" if gain == 1 else "s", FM.fmt(target)]
+		UIKit.set_rich(prestige_info, "Earned this run: [b]%s[/b] gold. Reset for [color=#7a5cc7][b]+%d Magic Scroll%s[/b][/color]. Next scroll at %s." % [
+			FM.fmt(state.run_gold), gain, "" if gain == 1 else "s", FM.fmt(target)])
 		prestige_btn.disabled = false
 		prestige_btn.text = "Travel to a new Kingdom!"
 	else:
-		prestige_info.text = "Earn [b]%s[/b] gold in one run to open trade with a bigger Kingdom. (%s / %s)" % [
-			FM.fmt(FM.PRESTIGE_GOLD), FM.fmt(state.run_gold), FM.fmt(FM.PRESTIGE_GOLD)]
+		UIKit.set_rich(prestige_info, "Earn [b]%s[/b] gold in one run to open trade with a bigger Kingdom. (%s / %s)" % [
+			FM.fmt(FM.PRESTIGE_GOLD), FM.fmt(state.run_gold), FM.fmt(FM.PRESTIGE_GOLD)])
 		prestige_btn.disabled = true
 		prestige_btn.text = "Prestige locked"
 
@@ -609,15 +626,15 @@ func _update_hud() -> void:
 		var sk: Button = oc["skip"]
 		if o["cooldown"] > 0.0:
 			ic2.texture = null
-			r2.text = "[color=#7a5a44][i]The counter is empty... a new customer arrives in %ds.[/i][/color]" % ceili(o["cooldown"])
+			UIKit.set_rich(r2, "[color=#7a5a44][i]The counter is empty... a new customer arrives in %ds.[/i][/color]" % ceili(o["cooldown"]))
 			dl.visible = false
 			sk.visible = false
 		else:
 			var npc: Dictionary = FM.NPCS[o["npc"]]
 			var t3: int = o["type"]
 			ic2.texture = UIKit.tex(FM.seed_path(t3))
-			r2.text = "[b]%s[/b] [color=#7a5a44](%s)[/color]\n[i]\"%s\"[/i]\nWants [b]%d/%d[/b] [color=%s]%s[/color] → [color=#a06a00]+%s gold[/color]" % [
-				npc["name"], npc["title"], npc["line"], o["have"], o["need"], FM.hexs(FM.FLOWERS[t3]["color"].darkened(0.2)), FM.fname(t3), FM.fmt(o["reward"])]
+			UIKit.set_rich(r2, "[b]%s[/b] [color=#7a5a44](%s)[/color]\nWants [b]%d/%d[/b] [color=%s]%s[/color] → [color=#a06a00]+%s gold[/color]" % [
+				npc["name"], npc["title"], o["have"], o["need"], FM.hexs(FM.FLOWERS[t3]["color"].darkened(0.2)), FM.fname(t3), FM.fmt(o["reward"])])
 			dl.visible = true
 			sk.visible = true
 			dl.disabled = not state.order_ready(k)
@@ -630,7 +647,7 @@ func _update_hud() -> void:
 			affordable = true
 			break
 	skill_btn.text = "Skill Tree (!)" if affordable else "Skill Tree"
-	skill_btn.add_theme_color_override("font_color", UIKit.PURPLE if affordable else UIKit.INK)
+	UIKit.set_color(skill_btn, "font_color", UIKit.PURPLE if affordable else UIKit.INK)
 
 	# buffs
 	var parts2: Array = []
@@ -641,8 +658,8 @@ func _update_hud() -> void:
 	if state.infestation_time > 0.0:
 		var dbf := "  [b]-50% value![/b]" if state.infestation_debuff else "  click the bugs!"
 		parts2.append("[color=#8e3fb8][b]Pest Infestation[/b] %s%s[/color]" % [FM.fmt_time(state.infestation_time), dbf])
-	buff_label.text = "  |  ".join(parts2) if not parts2.is_empty() else "[color=#7a5a44]The garden is calm. Events roll every 2 minutes.[/color]"
-	hint_label.text = _hint_text()
+	UIKit.set_rich(buff_label, "  |  ".join(parts2) if not parts2.is_empty() else "[color=#7a5a44]The garden is calm. Events roll every 2 minutes.[/color]")
+	UIKit.set_rich(hint_label, _hint_text())
 
 
 func _update_yield() -> void:
@@ -652,13 +669,24 @@ func _update_yield() -> void:
 			types.append(t)
 	types.sort_custom(func(a, b): return state.run_gold_by_type[a] > state.run_gold_by_type[b])
 	types = types.slice(0, 5)
+	# rows are rebuilt only when the ranking changes; bars and amounts update in place
 	var sig := ""
 	for t in types:
-		sig += "%d:%d," % [t, int(state.run_gold_by_type[t])]
+		sig += "%d," % t
 	if sig == _yield_sig:
+		if not types.is_empty():
+			var top0: float = state.run_gold_by_type[types[0]]
+			for k in types.size():
+				var row := yield_box.get_child(k)
+				(row.get_child(1) as ProgressBar).value = state.run_gold_by_type[types[k]] / top0
+				var amt: Label = row.get_child(2)
+				var s := FM.fmt(state.run_gold_by_type[types[k]])
+				if amt.text != s:
+					amt.text = s
 		return
 	_yield_sig = sig
 	for c in yield_box.get_children():
+		yield_box.remove_child(c)
 		c.queue_free()
 	if types.is_empty():
 		yield_box.add_child(UIKit.label("Harvest flowers to fill this chart.", 13, UIKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER))
@@ -710,7 +738,7 @@ func _hint_text() -> String:
 		"Fire next to Air raises Air's sell value. Water next to Earth makes Earth grow faster.",
 		"Air flowers stretch the aura of Fire, Water and Fusion flowers... but shrink Earth's.",
 		"Fill the [b]Kingdom Orders[/b] on the right for big gold bonuses.",
-		"Reach 1M gold in a run to [b]Prestige[/b]: a bigger garden, a new season and Magic Scrolls.",
+		"Reach %s gold in a run to [b]Prestige[/b]: a bigger garden, a new season and Magic Scrolls." % FM.fmt(FM.PRESTIGE_GOLD),
 		"The season changes every prestige. Abundant elements grow fast, rare ones sell high.",
 		"Your flowers keep growing while you are away - tamed critters harvest for you.",
 	]
@@ -934,9 +962,7 @@ func _show_slot_tip(i: int) -> void:
 		txt = "[b]Empty vase[/b]\nPick a seed in the Seed Shop and click here to plant it."
 	else:
 		txt = "[b]Bare soil[/b]\nBuy a vase on the right to grow flowers here."
-	tip_text.text = txt
-	tooltip.visible = true
-	tooltip.reset_size()
+	_set_tip(txt)
 
 
 func _flower_tip(i: int, preview := false) -> String:
@@ -1015,10 +1041,22 @@ func _show_ui_tip(what: String) -> void:
 			txt = "[b]Vases[/b]\nEach vase is one more plant slot. Cost = 1000 x 1.5^vases bought.\nThe garden grows to 4x4 after your first prestige and 5x5 after prestiging with fusions unlocked."
 		else:
 			var u: Dictionary = FM.UPGRADES[id]
-			txt = "[b]%s[/b]\n%s\nCost = %d x 1.10^level. Max level %d." % [u["name"], u["desc"], u["base"], u["max"]]
-	tip_text.text = txt
+			txt = "[b]%s[/b]\n%s\nCost = %d x %.2f^level. Max level %d." % [u["name"], u["desc"], u["base"], u["mult"], u["max"]]
+	elif what.begins_with("order:"):
+		var o: Dictionary = state.orders[int(what.substr(6))]
+		if o["cooldown"] <= 0.0:
+			var npc: Dictionary = FM.NPCS[o["npc"]]
+			txt = "[b]%s[/b], %s\n[i]\"%s\"[/i]\n\nHarvest %d %s essences, then press Deliver for %s gold." % [
+				npc["name"], npc["title"], npc["line"], o["need"], FM.fname(o["type"]), FM.fmt(o["reward"])]
+	_set_tip(txt)
+
+
+## Shows the tooltip; re-lays it out only when its text changed (no flicker while hovering).
+func _set_tip(txt: String) -> void:
 	tooltip.visible = txt != ""
-	tooltip.reset_size()
+	if tip_text.text != txt:
+		tip_text.text = txt
+		tooltip.reset_size()
 
 
 func _hide_tip() -> void:
@@ -1356,9 +1394,9 @@ func open_settings() -> void:
 - Buy seeds and plant them in vases. Click flowers to [b]water[/b] them, click again when they sparkle to [b]harvest[/b].
 - Neighbours matter! Hover a flower to see its aura. Fire<->Air, Earth<->Water, Water<->Earth... find the best layout.
 - Fill [b]Kingdom Orders[/b] for bonus gold. Catch ladybugs and charged clouds, squash pests.
-- Reach 1M gold in a run to [b]Prestige[/b]: bigger garden, new season, Magic Scrolls for the Skill Tree.
+- Reach @PG@ gold in a run to [b]Prestige[/b]: bigger garden, new season, Magic Scrolls for the Skill Tree.
 - Your garden keeps growing while you are away (up to 24h).
-[color=#7a5a44]Right-click or Esc cancels any tool.[/color]""", 14)
+[color=#7a5a44]Right-click or Esc cancels any tool.[/color]""".replace("@PG@", FM.fmt(FM.PRESTIGE_GOLD)), 14)
 	v.add_child(help)
 	v.add_child(UIKit.label("Time played: %s   |   Orders delivered: %d   |   Lifetime gold: %s" % [FM.fmt_time(state.play_time), state.orders_done, FM.fmt(state.lifetime_gold)], 13, UIKit.INK_SOFT))
 	var h2 := UIKit.hbox(10)
@@ -1419,7 +1457,7 @@ Permanent gold bonus: [b]+%.1f%%[/b]
 [color=#c0504d]Gold, vases, upgrades and planted flowers are reset.[/color]
 Skills, scrolls and discovered fusion seeds are kept.[/center]""" % [
 		FM.KINGDOMS[mini(state.prestige_count + 1, FM.KINGDOMS.size() - 1)], gain, "" if gain == 1 else "s", ns, ns,
-		FM.hexs(next_season["color"]), next_season["name"], (FM.PRESTIGE_GLOBAL_BONUS * (state.prestige_count + 1)) * 100.0], 16)
+		FM.hexs(next_season["color"]), next_season["name"], (GameState.global_gold_mult_for(state.prestige_count + 1) - 1.0) * 100.0], 16)
 	v.add_child(r)
 	var h := UIKit.hbox(10)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER

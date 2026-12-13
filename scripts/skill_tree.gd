@@ -64,7 +64,7 @@ func setup(g) -> void:
 	close.pressed.connect(func(): game.close_modal())
 	head.add_child(close)
 	v.add_child(head)
-	v.add_child(UIKit.label("Magic Scrolls are earned by Prestige (sqrt of gold earned in the run / 1M) and by Pure Extraction. Skills are permanent.", 14, UIKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(UIKit.label("Magic Scrolls are earned by Prestige (cube root of gold earned in the run / %s) and by Pure Extraction. Skills are permanent." % FM.fmt(FM.PRESTIGE_GOLD), 14, UIKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER))
 	tabs = TabContainer.new()
 	tabs.custom_minimum_size = Vector2(1490, 700)
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL

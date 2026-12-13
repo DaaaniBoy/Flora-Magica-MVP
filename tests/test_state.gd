@@ -65,8 +65,13 @@ func _init() -> void:
 	# prestige
 	var s3 := GameState.new()
 	check(not s3.can_prestige(), "no prestige at start")
-	s3.add_gold(4000000)
-	check(s3.prestige_scrolls() == 2, "sqrt(4M/1M) = 2 scrolls")
+	s3.add_gold(FM.PRESTIGE_GOLD - 1)
+	check(not s3.can_prestige(), "no prestige just below the threshold")
+	s3.add_gold(1)
+	check(s3.prestige_scrolls() == 1, "1 scroll at the threshold")
+	check(is_equal_approx(s3.next_scroll_gold(), 8.0 * FM.PRESTIGE_GOLD), "2nd scroll at 8x the threshold (cube root)")
+	s3.add_gold(8.0 * FM.PRESTIGE_GOLD - s3.run_gold)
+	check(s3.prestige_scrolls() == 2, "cbrt(8) = 2 scrolls")
 	var got := s3.do_prestige()
 	check(got == 2 and s3.grid_size == 4 and s3.season == FM.Season.AUTUMN, "prestige -> 4x4, autumn")
 	s3.scrolls = 5; s3.buy_skill("seed_lava")
@@ -78,6 +83,22 @@ func _init() -> void:
 	s4.vases_bought = 2
 	check(s4.vase_cost() == 2250.0, "vase cost 1000*1.5^2")
 	check(s4.seed_cost(E.LAVA) == 1000.0, "fusion seed base 1000")
+	# shop upgrades: multiplicative effects, max level 100
+	check(FM.UPGRADES["speed"]["max"] == 100 and FM.UPGRADES["value"]["max"] == 100, "speed/value max level 100")
+	s4.plant(4, E.FIRE)
+	var t0: float = s4.flower_stats(4)["time"]
+	var v0: float = s4.flower_stats(4)["value"]
+	s4.upgrades["speed"] = 10; s4.upgrades["value"] = 10
+	check(is_equal_approx(s4.flower_stats(4)["time"], t0 / 1.6), "speed Lv10 = +60% growing speed")
+	check(is_equal_approx(s4.flower_stats(4)["value"], v0 * 2.0), "value Lv10 = +100% sell value")
+	check(s4.upgrade_cost("speed") == round(60.0 * pow(1.22, 10)), "upgrade cost = base * 1.22^level")
+	s4.upgrades["speed"] = 100; s4.gold = 1e30
+	check(not s4.buy_upgrade("speed"), "cannot pass max level")
+	# permanent prestige bonus has diminishing returns; number format
+	check(is_equal_approx(GameState.global_gold_mult_for(4), 1.16), "4 prestiges = +16% gold")
+	check(is_equal_approx(GameState.global_gold_mult_for(100), 1.8), "100 prestiges = +80% gold")
+	check(FM.fmt(150000) == "150K" and FM.fmt(999999) == "1M" and FM.fmt(1.25e6) == "1.25M", "number format")
+	check(FM.fmt(3.2e21) == "3.2Sx" and FM.fmt(NAN) == "0", "huge numbers and NaN")
 	# save roundtrip
 	var d := s2.to_dict()
 	var json := JSON.stringify(d)

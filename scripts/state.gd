@@ -309,8 +309,8 @@ func flower_stats(i: int) -> Dictionary:
 	if t < 0:
 		return {}
 	var d: Dictionary = FM.FLOWERS[t]
-	var base_time: float = maxf(d["time"] * 0.1, float(d["time"]) - 2.0 * upgrades["speed"])
-	var base_value: float = float(d["value"]) + 15.0 * upgrades["value"]
+	var base_time := float(d["time"])
+	var base_value := float(d["value"])
 	var base_quality := float(d["quality"])
 
 	var speed_mod := 0.0
@@ -333,8 +333,8 @@ func flower_stats(i: int) -> Dictionary:
 	var quality: float = maxf(base_quality * 0.1, base_quality * (1.0 + quality_mod))
 
 	# step 2: multipliers on the CURRENT attribute
-	var speed_mult := 1.0
-	var value_mult := 1.0
+	var speed_mult := upgrade_mult("speed")
+	var value_mult := upgrade_mult("value")
 	var sinfo: Dictionary = FM.SEASONS[season]
 	if FM.contains(t, sinfo["abundant"]):
 		speed_mult *= 1.5; value_mult *= 0.75
@@ -367,11 +367,21 @@ func flower_stats(i: int) -> Dictionary:
 
 
 func global_gold_mult() -> float:
-	return 1.0 + FM.PRESTIGE_GLOBAL_BONUS * prestige_count
+	return global_gold_mult_for(prestige_count)
+
+
+## Permanent gold multiplier after `n` prestiges (diminishing: 8% x sqrt(n)).
+static func global_gold_mult_for(n: int) -> float:
+	return 1.0 + FM.PRESTIGE_GLOBAL_BONUS * sqrt(float(maxi(0, n)))
 
 
 func can_seconds() -> float:
-	return 1.0 + 0.5 * upgrades["can"]
+	return 1.0 + FM.UPGRADES["can"]["step"] * upgrades["can"]
+
+
+## Shop upgrade multiplier: 1 + step * level (Growing Speed, Sell Value).
+func upgrade_mult(id: String) -> float:
+	return 1.0 + FM.UPGRADES[id]["step"] * upgrades[id]
 
 
 func expected_essences(quality: float) -> float:
@@ -509,7 +519,7 @@ func harvest(i: int, auto := false) -> void:
 	add_gold(amount, t)
 	_progress_orders(t, ess)
 	if FM.is_fusion(t) and level("pure_extraction") > 0:
-		if randf() < 0.1 * level("pure_extraction"):
+		if randf() < FM.PURE_EXTRACTION_CHANCE * level("pure_extraction"):
 			scrolls += 1
 			scroll_dropped.emit(i)
 	harvested.emit(i, amount, ess, auto)
@@ -582,7 +592,7 @@ func place_vase(i: int) -> bool:
 
 
 func upgrade_cost(id: String) -> float:
-	return round(FM.UPGRADES[id]["base"] * pow(FM.UPGRADE_MULT, upgrades[id]))
+	return round(FM.UPGRADES[id]["base"] * pow(FM.UPGRADES[id]["mult"], upgrades[id]))
 
 
 func buy_upgrade(id: String) -> bool:
@@ -640,7 +650,12 @@ func any_alchemy() -> bool:
 
 # ---- prestige -------------------------------------------------------------------------------
 func prestige_scrolls() -> int:
-	return int(floor(sqrt(run_gold / float(FM.PRESTIGE_GOLD))))
+	return int(floor(scroll_progress() + 1e-9))
+
+
+## Continuous scroll count for this run (the integer part is what a prestige gives).
+func scroll_progress() -> float:
+	return pow(maxf(0.0, run_gold) / float(FM.PRESTIGE_GOLD), FM.PRESTIGE_EXPONENT)
 
 
 func can_prestige() -> bool:
@@ -648,8 +663,8 @@ func can_prestige() -> bool:
 
 
 func next_scroll_gold() -> float:
-	var n := prestige_scrolls() + 1
-	return n * n * float(FM.PRESTIGE_GOLD)
+	var n := float(prestige_scrolls() + 1)
+	return ceilf(pow(n, 1.0 / FM.PRESTIGE_EXPONENT) * float(FM.PRESTIGE_GOLD))
 
 
 func next_grid_size() -> int:
@@ -793,7 +808,7 @@ func _new_order(o: Dictionary) -> void:
 	o["type"] = t
 	o["need"] = need
 	o["have"] = 0
-	var unit: float = float(FM.FLOWERS[t]["value"]) + 15.0 * upgrades["value"]
+	var unit: float = float(FM.FLOWERS[t]["value"]) * upgrade_mult("value")
 	o["reward"] = round(need * unit * FM.ORDER_REWARD_MULT * global_gold_mult())
 	o["cooldown"] = 0.0
 

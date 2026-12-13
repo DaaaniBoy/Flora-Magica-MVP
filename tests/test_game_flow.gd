@@ -43,7 +43,7 @@ func _initialize() -> void:
 	g._on_upgrade_pressed("value")
 	g._on_upgrade_pressed("can")
 	check(st.upgrades["speed"] == 1 and st.upgrades["can"] == 1, "upgrades bought")
-	check(is_equal_approx(st.can_seconds(), 1.5), "watering can 1.5s")
+	check(is_equal_approx(st.can_seconds(), 1.25), "watering can 1.25s")
 	g._on_seed_pressed(E.AIR)
 	g._on_slot_pressed(1)
 	check(st.type_at(1) == E.AIR, "air planted next to fire")
