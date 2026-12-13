@@ -26,7 +26,7 @@ Settings > *Save & title screen* returns there.
 4. Buy **vases** and **upgrades** on the right (Growing Speed, Sell Value, Watering Can).
 5. Hover any vase while planting to **preview** the neighbour effects before committing.
 6. Use the **Shovel** to remove a flower. Right-click or Esc cancels a tool.
-7. Reach **1,000,000 gold** in one run to **Prestige**: travel to a bigger kingdom,
+7. Reach **150,000 gold** in one run to **Prestige**: travel to a bigger kingdom,
    earn **Magic Scrolls** and spend them in the **Skill Tree**.
 
 ## What is in the game (GDD v3.0)
@@ -41,7 +41,14 @@ Settings > *Save & title screen* returns there.
   skill unlocks it.
 - **Seasons** rotate on every prestige (Summer > Autumn > Winter > Spring), one element
   abundant (+50% speed, -25% value) and one rare (-25% speed, +50% value).
-- **Prestige**: scrolls = floor(sqrt(run gold / 1M)), +0.5% global gold per reset.
+- **Prestige**: scrolls = floor(cube root of (run gold / 150K)), a permanent gold bonus of 8% x sqrt(prestiges done).
+- **Shop upgrades** go up to level 100 (Watering Can to 60): +6% growing speed and +10%
+  sell value per level, with costs growing x1.22 per level (x1.25 for the Watering Can).
+- **Balance**: all numbers live in `scripts/data.gd`. `tools/sim_balance.gd` is a bot that
+  plays the real game rules in simulated time and prints how long each milestone takes
+  (`godot --headless --path . -s tools/sim_balance.gd -- --cps=1 --hours=50`). A bot
+  clicking once per second reaches the first prestige in ~30 min, the 5x5 garden in
+  ~7 h and the full Skill Tree in ~17 h; a person playing normally takes about 2-3x longer.
 - **Skill Tree** with the three branches: Alchemy (fusion seeds, producers, Pure
   Extraction), Zoology (Salamander, Armadillo, Ray, Parakeet auto-harvest and
   specialists) and Events (pests, Mana Storm, Golden Ladybug and their upgrades).
@@ -84,11 +91,12 @@ godot --headless --path . -s tests/test_state.gd
 godot --headless --path . -s tests/test_game_flow.gd -- --fresh
 godot --headless --path . -s tests/test_title.gd
 godot --headless --path . -s tests/test_fuzz.gd -- --fresh   # randomised playtest
+godot --headless --path . -s tests/test_flicker.gd -- --fresh --dark   # no blinking UI
 ```
 
 Command-line options for the game: `--fresh` starts a new game without loading or
 saving; `--demo` opens a late-game garden for showcasing (both skip the title screen).
-In debug builds, **M** gives +1,000 gold and **P** gives +1,000,000 gold.
+In debug builds, **M** gives +50K gold and **P** gives +500K gold and 5 scrolls.
 
 ## Building
 

@@ -67,21 +67,26 @@ const SEASONS := {
 const KINGDOMS := ["Kingdom of Petalia", "Duchy of Mossbrook", "Empire of Dewmere", "Realm of Zephyrine",
 	"Republic of Emberleaf", "Archipelago of Lilypads", "Grand Kingdom of Thornhaven", "Celestial Bloomlands"]
 
-# --- 6.6 Cultivation upgrades (gold). Cost = base * 1.10^level (7.1) -----------------------
+# --- 6.6 Cultivation upgrades (gold) --------------------------------------------------------
+## Shop upgrades (reset on prestige). Cost = base * mult^level; effect grows by `step` per level.
 const UPGRADES := {
-	"speed": {"name": "Growing Speed", "base": 150, "max": 29, "desc": "All flowers bloom 2s faster per level."},
-	"value": {"name": "Sell Value", "base": 120, "max": 29, "desc": "Every Elemental Essence sells for +15 gold per level."},
-	"can":   {"name": "Watering Can", "base": 80,  "max": 29, "desc": "Each click waters 0.5s more (starts at 1s)."},
+	"speed": {"name": "Growing Speed", "base": 60, "mult": 1.22, "max": 100, "step": 0.06,
+		"desc": "Every flower grows 6% faster per level."},
+	"value": {"name": "Sell Value", "base": 75, "mult": 1.22, "max": 100, "step": 0.10,
+		"desc": "Every Elemental Essence sells for 10% more per level."},
+	"can":   {"name": "Watering Can", "base": 40, "mult": 1.25, "max": 60, "step": 0.25,
+		"desc": "Each click waters 0.25s more (starts at 1s)."},
 }
-const UPGRADE_MULT := 1.10
 const VASE_BASE_COST := 1000
 const VASE_MULT := 1.5
 const SEED_MULT := 1.10
 const START_GOLD := 100
 
 # --- 7.3 Prestige -------------------------------------------------------------------------
-const PRESTIGE_GOLD := 1000000
-const PRESTIGE_GLOBAL_BONUS := 0.005
+const PRESTIGE_GOLD := 150000          # gold earned in one run to unlock the first prestige
+const PRESTIGE_EXPONENT := 1.0 / 3.0   # scrolls = floor((run_gold / PRESTIGE_GOLD) ^ EXPONENT)
+const PURE_EXTRACTION_CHANCE := 0.01  # scroll drop chance per level, per fusion harvest
+const PRESTIGE_GLOBAL_BONUS := 0.08    # gold bonus = 8% x sqrt(prestiges done): 8%, 16% at 4, 80% at 100
 const FUSION_SEED_SECONDS := 1800.0 # 30 minutes side by side in one run
 
 # --- 6.3 Natural events -------------------------------------------------------------------
@@ -105,29 +110,29 @@ const SKILLS := {
 		"desc": "Unlocks the Lava flower (Fire + Earth). Keep a Fire flower next to an Earth flower for 30 minutes in one run to obtain its seed."},
 	"seed_vapor":  {"branch": "alchemy", "name": "Vapor Seed", "max": 1, "costs": [5], "fusion": E.VAPOR, "icon": "seed_vapor",
 		"desc": "Unlocks the Vapor flower (Fire + Water). Keep a Fire flower next to a Water flower for 30 minutes in one run to obtain its seed."},
-	"seed_plasma": {"branch": "alchemy", "name": "Plasma Seed", "max": 1, "costs": [5], "fusion": E.PLASMA, "icon": "seed_plasma",
+	"seed_plasma": {"branch": "alchemy", "name": "Plasma Seed", "max": 1, "costs": [8], "fusion": E.PLASMA, "icon": "seed_plasma",
 		"desc": "Unlocks the Plasma flower (Fire + Air). Keep a Fire flower next to an Air flower for 30 minutes in one run to obtain its seed."},
-	"seed_mud":    {"branch": "alchemy", "name": "Mud Seed", "max": 1, "costs": [5], "fusion": E.MUD, "icon": "seed_mud",
+	"seed_mud":    {"branch": "alchemy", "name": "Mud Seed", "max": 1, "costs": [8], "fusion": E.MUD, "icon": "seed_mud",
 		"desc": "Unlocks the Mud flower (Water + Earth). Keep a Water flower next to an Earth flower for 30 minutes in one run to obtain its seed."},
-	"seed_sand":   {"branch": "alchemy", "name": "Sand Seed", "max": 1, "costs": [5], "fusion": E.SAND, "icon": "seed_sand",
+	"seed_sand":   {"branch": "alchemy", "name": "Sand Seed", "max": 1, "costs": [12], "fusion": E.SAND, "icon": "seed_sand",
 		"desc": "Unlocks the Sand flower (Air + Earth). Keep an Air flower next to an Earth flower for 30 minutes in one run to obtain its seed."},
-	"seed_ice":    {"branch": "alchemy", "name": "Ice Seed", "max": 1, "costs": [5], "fusion": E.ICE, "icon": "seed_ice",
+	"seed_ice":    {"branch": "alchemy", "name": "Ice Seed", "max": 1, "costs": [12], "fusion": E.ICE, "icon": "seed_ice",
 		"desc": "Unlocks the Ice flower (Air + Water). Keep an Air flower next to a Water flower for 30 minutes in one run to obtain its seed."},
-	"prod_lava":   {"branch": "alchemy", "name": "Lava Producer", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["seed_lava", 1]], "producer": E.LAVA, "icon": "flower_lava_3",
+	"prod_lava":   {"branch": "alchemy", "name": "Lava Producer", "max": 5, "costs": [3, 6, 10, 15, 25], "req": [["seed_lava", 1]], "producer": E.LAVA, "icon": "flower_lava_3",
 		"desc": "+10% Growing Speed and Sell Value for Lava flowers per level."},
-	"prod_vapor":  {"branch": "alchemy", "name": "Vapor Producer", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["seed_vapor", 1]], "producer": E.VAPOR, "icon": "flower_vapor_3",
+	"prod_vapor":  {"branch": "alchemy", "name": "Vapor Producer", "max": 5, "costs": [3, 6, 10, 15, 25], "req": [["seed_vapor", 1]], "producer": E.VAPOR, "icon": "flower_vapor_3",
 		"desc": "+10% Growing Speed and Sell Value for Vapor flowers per level."},
-	"prod_plasma": {"branch": "alchemy", "name": "Plasma Producer", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["seed_plasma", 1]], "producer": E.PLASMA, "icon": "flower_plasma_3",
+	"prod_plasma": {"branch": "alchemy", "name": "Plasma Producer", "max": 5, "costs": [3, 6, 10, 15, 25], "req": [["seed_plasma", 1]], "producer": E.PLASMA, "icon": "flower_plasma_3",
 		"desc": "+10% Growing Speed and Sell Value for Plasma flowers per level."},
-	"prod_mud":    {"branch": "alchemy", "name": "Mud Producer", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["seed_mud", 1]], "producer": E.MUD, "icon": "flower_mud_3",
+	"prod_mud":    {"branch": "alchemy", "name": "Mud Producer", "max": 5, "costs": [3, 6, 10, 15, 25], "req": [["seed_mud", 1]], "producer": E.MUD, "icon": "flower_mud_3",
 		"desc": "+10% Growing Speed and Sell Value for Mud flowers per level."},
-	"prod_sand":   {"branch": "alchemy", "name": "Sand Producer", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["seed_sand", 1]], "producer": E.SAND, "icon": "flower_sand_3",
+	"prod_sand":   {"branch": "alchemy", "name": "Sand Producer", "max": 5, "costs": [3, 6, 10, 15, 25], "req": [["seed_sand", 1]], "producer": E.SAND, "icon": "flower_sand_3",
 		"desc": "+10% Growing Speed and Sell Value for Sand flowers per level."},
-	"prod_ice":    {"branch": "alchemy", "name": "Ice Producer", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["seed_ice", 1]], "producer": E.ICE, "icon": "flower_ice_3",
+	"prod_ice":    {"branch": "alchemy", "name": "Ice Producer", "max": 5, "costs": [3, 6, 10, 15, 25], "req": [["seed_ice", 1]], "producer": E.ICE, "icon": "flower_ice_3",
 		"desc": "+10% Growing Speed and Sell Value for Ice flowers per level."},
-	"pure_extraction": {"branch": "alchemy", "name": "Pure Extraction", "max": 5, "costs": [1, 2, 3, 4, 5],
+	"pure_extraction": {"branch": "alchemy", "name": "Pure Extraction", "max": 5, "costs": [10, 20, 35, 55, 80],
 		"req_any": ["seed_lava", "seed_vapor", "seed_plasma", "seed_mud", "seed_sand", "seed_ice"], "icon": "scroll",
-		"desc": "Harvesting a Fusion flower has a 10% chance per level to drop 1 Magic Scroll right on the board."},
+		"desc": "Harvesting a Fusion flower has a 1% chance per level to drop 1 Magic Scroll right on the board."},
 	# ---------------- ZOOLOGY ----------------
 	"animal_fire":  {"branch": "zoology", "name": "Salamander", "max": 1, "costs": [2], "element": E.FIRE, "icon": "creature_salamander",
 		"desc": "Tames the Salamander. Fire flowers get +50% Growing Speed and +50% Sell Value."},
@@ -137,38 +142,38 @@ const SKILLS := {
 		"desc": "Tames the Ray. Water flowers get +50% Growing Speed and +50% Sell Value."},
 	"animal_air":   {"branch": "zoology", "name": "Parakeet", "max": 1, "costs": [2], "element": E.AIR, "icon": "creature_parakeet",
 		"desc": "Tames the Parakeet. Air flowers get +50% Growing Speed and +50% Sell Value."},
-	"collect_fire":  {"branch": "zoology", "name": "Fire Harvest", "max": 1, "costs": [3], "req": [["animal_fire", 1]], "element": E.FIRE, "icon": "seed_fire",
+	"collect_fire":  {"branch": "zoology", "name": "Fire Harvest", "max": 1, "costs": [4], "req": [["animal_fire", 1]], "element": E.FIRE, "icon": "seed_fire",
 		"desc": "The Salamander automatically harvests basic Fire essences as soon as a flower matures."},
-	"collect_earth": {"branch": "zoology", "name": "Earth Harvest", "max": 1, "costs": [3], "req": [["animal_earth", 1]], "element": E.EARTH, "icon": "seed_earth",
+	"collect_earth": {"branch": "zoology", "name": "Earth Harvest", "max": 1, "costs": [4], "req": [["animal_earth", 1]], "element": E.EARTH, "icon": "seed_earth",
 		"desc": "The Armadillo automatically harvests basic Earth essences as soon as a flower matures."},
-	"collect_water": {"branch": "zoology", "name": "Water Harvest", "max": 1, "costs": [3], "req": [["animal_water", 1]], "element": E.WATER, "icon": "seed_water",
+	"collect_water": {"branch": "zoology", "name": "Water Harvest", "max": 1, "costs": [4], "req": [["animal_water", 1]], "element": E.WATER, "icon": "seed_water",
 		"desc": "The Ray automatically harvests basic Water essences as soon as a flower matures."},
-	"collect_air":   {"branch": "zoology", "name": "Air Harvest", "max": 1, "costs": [3], "req": [["animal_air", 1]], "element": E.AIR, "icon": "seed_air",
+	"collect_air":   {"branch": "zoology", "name": "Air Harvest", "max": 1, "costs": [4], "req": [["animal_air", 1]], "element": E.AIR, "icon": "seed_air",
 		"desc": "The Parakeet automatically harvests basic Air essences as soon as a flower matures."},
-	"spec_fire":  {"branch": "zoology", "name": "Fire Specialist", "max": 1, "costs": [5], "req": [["collect_fire", 1]], "element": E.FIRE, "icon": "flower_lava_3",
+	"spec_fire":  {"branch": "zoology", "name": "Fire Specialist", "max": 1, "costs": [12], "req": [["collect_fire", 1]], "element": E.FIRE, "icon": "flower_lava_3",
 		"desc": "Automatically harvests every Fusion essence that contains Fire (Lava, Vapor, Plasma)."},
-	"spec_earth": {"branch": "zoology", "name": "Earth Specialist", "max": 1, "costs": [5], "req": [["collect_earth", 1]], "element": E.EARTH, "icon": "flower_mud_3",
+	"spec_earth": {"branch": "zoology", "name": "Earth Specialist", "max": 1, "costs": [12], "req": [["collect_earth", 1]], "element": E.EARTH, "icon": "flower_mud_3",
 		"desc": "Automatically harvests every Fusion essence that contains Earth (Lava, Mud, Sand)."},
-	"spec_water": {"branch": "zoology", "name": "Water Specialist", "max": 1, "costs": [5], "req": [["collect_water", 1]], "element": E.WATER, "icon": "flower_ice_3",
+	"spec_water": {"branch": "zoology", "name": "Water Specialist", "max": 1, "costs": [12], "req": [["collect_water", 1]], "element": E.WATER, "icon": "flower_ice_3",
 		"desc": "Automatically harvests every Fusion essence that contains Water (Vapor, Mud, Ice)."},
-	"spec_air":   {"branch": "zoology", "name": "Air Specialist", "max": 1, "costs": [5], "req": [["collect_air", 1]], "element": E.AIR, "icon": "flower_sand_3",
+	"spec_air":   {"branch": "zoology", "name": "Air Specialist", "max": 1, "costs": [12], "req": [["collect_air", 1]], "element": E.AIR, "icon": "flower_sand_3",
 		"desc": "Automatically harvests every Fusion essence that contains Air (Plasma, Sand, Ice)."},
 	# ---------------- NATURAL EVENTS ----------------
-	"anti_pest":    {"branch": "events", "name": "Anti-Pest Magic", "max": 5, "costs": [1, 2, 3, 4, 5], "icon": "pest",
+	"anti_pest":    {"branch": "events", "name": "Anti-Pest Magic", "max": 5, "costs": [1, 2, 4, 7, 10], "icon": "pest",
 		"desc": "Pest Infestations last 30s less per level (300s base)."},
-	"protection":   {"branch": "events", "name": "Protection Magic", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["anti_pest", 1]], "icon": "pest",
+	"protection":   {"branch": "events", "name": "Protection Magic", "max": 5, "costs": [2, 4, 7, 10, 15], "req": [["anti_pest", 1]], "icon": "pest",
 		"desc": "Lowers the chance of a Pest Infestation: 50% -> 42/34/26/18/10%."},
 	"mana_storm":   {"branch": "events", "name": "Mana Storm", "max": 1, "costs": [1], "icon": "mana_cloud",
 		"desc": "Charged blue clouds may appear. Click one to make mana rain: x2 Growing Speed for every flower (150s)."},
-	"mana_flood":   {"branch": "events", "name": "Mana Flood", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["mana_storm", 1]], "icon": "drop",
+	"mana_flood":   {"branch": "events", "name": "Mana Flood", "max": 5, "costs": [2, 4, 7, 10, 15], "req": [["mana_storm", 1]], "icon": "drop",
 		"desc": "Mana Storm lasts +30s per level."},
-	"blue_clouds":  {"branch": "events", "name": "Blue Clouds", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["mana_flood", 1]], "icon": "mana_cloud",
+	"blue_clouds":  {"branch": "events", "name": "Blue Clouds", "max": 5, "costs": [3, 6, 10, 15, 25], "req": [["mana_flood", 1]], "icon": "mana_cloud",
 		"desc": "Charged clouds appear more often: 10% -> 18/26/34/42/50%."},
 	"ladybug":      {"branch": "events", "name": "Golden Ladybug", "max": 1, "costs": [1], "icon": "ladybug",
 		"desc": "A Golden Ladybug may visit your garden. Click it for luck: x2 Sell Value for every flower (150s)."},
-	"lasting_luck": {"branch": "events", "name": "Lasting Luck", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["ladybug", 1]], "icon": "ladybug",
+	"lasting_luck": {"branch": "events", "name": "Lasting Luck", "max": 5, "costs": [2, 4, 7, 10, 15], "req": [["ladybug", 1]], "icon": "ladybug",
 		"desc": "The Golden Ladybug buff lasts +30s per level."},
-	"ladybug_swarm": {"branch": "events", "name": "Ladybug Infestation", "max": 5, "costs": [1, 2, 3, 4, 5], "req": [["lasting_luck", 1]], "icon": "ladybug",
+	"ladybug_swarm": {"branch": "events", "name": "Ladybug Infestation", "max": 5, "costs": [3, 6, 10, 15, 25], "req": [["lasting_luck", 1]], "icon": "ladybug",
 		"desc": "Golden Ladybugs appear more often: 10% -> 18/26/34/42/50%."},
 }
 
@@ -254,15 +259,31 @@ static func icon_path(key: String) -> String:
 	return "res://assets/sprites/%s.png" % key
 
 
+const NUM_SUFFIXES := ["K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]
+
+## Short number: 9999, 12.5K, 150K, 1.25M ... Dc, then scientific notation.
 static func fmt(value: float) -> String:
+	if is_nan(value):
+		return "0"
+	if is_inf(value):
+		return "-inf" if value < 0 else "inf"
 	var v := absf(value)
-	var s := ""
-	if v >= 1e12: s = "%.2fT" % (v / 1e12)
-	elif v >= 1e9: s = "%.2fB" % (v / 1e9)
-	elif v >= 1e6: s = "%.2fM" % (v / 1e6)
-	elif v >= 1e4: s = "%.1fK" % (v / 1e3)
-	else: s = str(int(v))
-	return ("-" if value < 0 else "") + s
+	var sign := "-" if value < 0 and v >= 0.5 else ""
+	if v < 1e4:
+		return sign + str(int(round(v)))
+	var tier := int(floor(log(v) / log(1000.0) + 1e-9))
+	var scaled := v / pow(1000.0, tier)
+	var decimals := 2 if scaled < 10.0 else (1 if scaled < 100.0 else 0)
+	var txt := String.num(scaled, decimals)
+	if float(txt) >= 1000.0:   # 999.99K rounds to 1000K -> 1.00M
+		tier += 1
+		scaled = v / pow(1000.0, tier)
+		txt = String.num(scaled, 2)
+	if txt.contains("."):
+		txt = txt.rstrip("0").rstrip(".")
+	if tier - 1 >= NUM_SUFFIXES.size():
+		return sign + String.num_scientific(v).replace("+", "")
+	return sign + txt + NUM_SUFFIXES[tier - 1]
 
 
 static func fmt_time(seconds: float) -> String:

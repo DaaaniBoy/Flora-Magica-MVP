@@ -69,6 +69,28 @@ static func tex(path: String) -> Texture2D:
 	return _tex_cache[path]
 
 
+## The Palette autoload (dark theme), or null when it is not running (e.g. some tests).
+static func pal() -> Node:
+	var ml := Engine.get_main_loop()
+	return (ml as SceneTree).root.get_node_or_null("Palette") if ml is SceneTree else null
+
+
+static func set_rich(r: RichTextLabel, text: String) -> void:
+	var p := pal()
+	if p:
+		p.set_rich(r, text)
+	elif r.text != text:
+		r.text = text
+
+
+static func set_color(c: Control, name: String, color: Color) -> void:
+	var p := pal()
+	if p:
+		p.set_color(c, name, color)
+	else:
+		c.add_theme_color_override(name, color)
+
+
 static func box(bg: Color, border: Color = WOOD, bw: int = 3, radius: int = 12, shadow := true) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
@@ -132,6 +154,18 @@ static func make_theme() -> Theme:
 
 	var tip := box(Color("#3b2a20"), Color("#ffcc4d"), 2, 8)
 	t.set_stylebox("panel", "TooltipPanel", tip)
+	# dropdown lists (OptionButton popups): same paper look as the rest of the UI
+	var pm := box(CREAM, WOOD, 2, 8, false)
+	pm.set_content_margin_all(6)
+	t.set_stylebox("panel", "PopupMenu", pm)
+	var pmh := box(Color("#ffe9b8"), GOLD, 2, 6, false)
+	pmh.set_content_margin_all(2)
+	t.set_stylebox("hover", "PopupMenu", pmh)
+	for nm in ["font_color", "font_hover_color", "font_accelerator_color", "font_separator_color"]:
+		t.set_color(nm, "PopupMenu", INK)
+	t.set_color("font_disabled_color", "PopupMenu", Color("#a89a8a"))
+	t.set_font("font", "PopupMenu", text_font())
+	t.set_font_size("font_size", "PopupMenu", 16)
 	t.set_color("font_color", "TooltipLabel", Color.WHITE)
 
 	t.set_stylebox("panel", "TabContainer", box(CREAM, WOOD, 3, 12))
